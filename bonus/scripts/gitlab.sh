@@ -1,11 +1,10 @@
 #!/bin/bash
-# Install the latest GitLab CE in namespace gitlab with the official Helm chart
+# Deploy GitLab CE (official all-in-one image) in namespace gitlab and wait until it is ready
 set -e
 DIR=$(cd "$(dirname "$0")" && pwd)
-helm repo add gitlab https://charts.gitlab.io >/dev/null 2>&1 || true
-helm repo update
-helm upgrade --install gitlab gitlab/gitlab -n gitlab \
-  -f "$DIR/../confs/gitlab-values.yaml" --timeout 1200s
-kubectl -n gitlab wait --for=condition=available deployment/gitlab-webservice-default --timeout=1200s
+kubectl -n gitlab get secret gitlab-root >/dev/null 2>&1 || \
+  kubectl -n gitlab create secret generic gitlab-root --from-literal=password="$(openssl rand -hex 16)Gx9"
+kubectl apply -f "$DIR/../confs/gitlab.yaml"
+kubectl -n gitlab rollout status deployment/gitlab --timeout=1800s
 echo -n "GitLab root password: "
-kubectl -n gitlab get secret gitlab-gitlab-initial-root-password -o jsonpath='{.data.password}' | base64 -d; echo
+kubectl -n gitlab get secret gitlab-root -o jsonpath='{.data.password}' | base64 -d; echo
