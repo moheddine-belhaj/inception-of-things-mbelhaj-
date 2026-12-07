@@ -1,0 +1,28 @@
+SERVER_IP = "192.168.56.110"
+WORKER_IP = "192.168.56.111"
+TOKEN     = "aguediri-iot-p1-token"
+
+Vagrant.configure("2") do |config|
+  config.vm.box = "rockylinux-10.3"
+  config.vm.box_url = "https://dl.rockylinux.org/pub/rocky/10/images/x86_64/Rocky-10-Vagrant-Vbox-10.3-20261112.0.x86_64.vagrant.virtualbox.box"
+  config.vm.synced_folder ".", "/vagrant", disabled: true
+
+  config.vm.provider "virtualbox" do |vb|
+    vb.cpus = 1
+    vb.memory = 1024
+  end
+
+  config.vm.define "aguediriS" do |server|
+    server.vm.hostname = "aguediriS"
+    server.vm.network "private_network", ip: SERVER_IP
+    server.vm.provider("virtualbox") { |vb| vb.name = "aguediriS"; vb.memory = 2048 }
+    server.vm.provision "shell", path: "scripts/server.sh", args: [SERVER_IP, TOKEN]
+  end
+
+  config.vm.define "aguediriSW" do |worker|
+    worker.vm.hostname = "aguediriSW"
+    worker.vm.network "private_network", ip: WORKER_IP
+    worker.vm.provider("virtualbox") { |vb| vb.name = "aguediriSW" }
+    worker.vm.provision "shell", path: "scripts/agent.sh", args: [WORKER_IP, SERVER_IP, TOKEN]
+  end
+end
