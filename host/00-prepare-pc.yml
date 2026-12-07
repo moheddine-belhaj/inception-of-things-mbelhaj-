@@ -1,0 +1,29 @@
+- name: Point VirtualBox and Vagrant storage to goinfre
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars_files: [vars.yml]
+
+  tasks:
+    - name: Create goinfre storage folders
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: directory
+      loop: ["{{ goinfre }}", "{{ vm_dir }}"]
+
+    - name: Read current VirtualBox machine folder
+      ansible.builtin.shell: VBoxManage list systemproperties | grep '^Default machine folder'
+      register: vb_machinefolder
+      changed_when: false
+
+    - name: Redirect VirtualBox machine folder to goinfre
+      ansible.builtin.command:
+        argv: [VBoxManage, setproperty, machinefolder, "{{ vm_dir }}"]
+      when: vm_dir not in vb_machinefolder.stdout
+
+    - name: Set VAGRANT_HOME to goinfre in .zshrc
+      ansible.builtin.lineinfile:
+        path: "{{ lookup('env', 'HOME') }}/.zshrc"
+        regexp: '^export VAGRANT_HOME='
+        line: 'export VAGRANT_HOME="{{ goinfre }}"'
+        create: true

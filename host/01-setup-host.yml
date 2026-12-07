@@ -1,0 +1,72 @@
+- name: Configure the host VM for Vagrant and VirtualBox
+  hosts: all
+  become: true
+
+  tasks:
+    - name: Install VirtualBox and base tools
+      ansible.builtin.apt:
+        name: [virtualbox, curl, git, gpg, python3-debian]
+        update_cache: true
+
+    - name: Add user to vboxusers
+      ansible.builtin.user:
+        name: "{{ ansible_user }}"
+        groups: vboxusers
+        append: true
+
+    - name: Block KVM modules so VirtualBox can use VT-x
+      ansible.builtin.copy:
+        dest: /etc/modprobe.d/blacklist-kvm.conf
+        content: |
+          blacklist kvm_intel
+          blacklist kvm_amd
+          blacklist kvm
+          install kvm_intel /bin/false
+          install kvm_amd /bin/false
+          install kvm /bin/false
+      register: kvm_blacklist
+
+    - name: Rebuild initramfs so the block applies at boot
+      ansible.builtin.command: update-initramfs -u
+      when: kvm_blacklist.changed
+
+    - name: Check HashiCorp repo has this Ubuntu release
+      ansible.builtin.uri:
+        url: "https://apt.releases.hashicorp.com/dists/{{ ansible_distribution_release }}/Release"
+        status_code: [200, 404]
+      register: hc_release
+
+    - name: Add HashiCorp apt repository
+      ansible.builtin.deb822_repository:
+        name: hashicorp
+        types: deb
+        uris: https://apt.releases.hashicorp.com
+        suites: "{{ ansible_distribution_release if hc_release.status == 200 else 'noble' }}"
+        components: main
+        signed_by: https://apt.releases.hashicorp.com/gpg
+
+    - name: Install Vagrant
+      ansible.builtin.apt:
+        name: vagrant
+        update_cache: true
+
+    - name: Reboot if KVM config changed
+      ansible.builtin.reboot:
+      when: kvm_blacklist.changed
+
+    - name: Count VT-x/AMD-V CPU flags
+      ansible.builtin.shell: grep -cE 'vmx|svm' /proc/cpuinfo
+      register: vt
+      changed_when: false
+
+    - name: Count loaded KVM modules
+      ansible.builtin.shell: lsmod | grep -c '^kvm' || true
+      register: kvm
+      changed_when: false
+
+    - name: Assert nested virtualization works and KVM is off
+      ansible.builtin.assert:
+        that:
+          - vt.stdout | int > 0
+          - kvm.stdout | int == 0
+        fail_msg: "VT flags={{ vt.stdout }}, kvm modules loaded={{ kvm.stdout }}"
