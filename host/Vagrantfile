@@ -1,0 +1,19 @@
+Vagrant.configure("2") do |config|
+  config.vm.box = "bento/ubuntu-26.04"
+  config.vm.hostname = "iot-host"
+  config.vm.synced_folder "..", "/home/vagrant/IoT", type: "rsync",
+    rsync__exclude: [".git/", ".vagrant/", "host/", ".k3s-token"]
+
+  config.vm.provider "virtualbox" do |vb|
+    vb.name = "iot-host"
+    vb.gui = true
+    vb.cpus = 4
+    vb.memory = 8192
+    vb.customize ["modifyvm", :id, "--nested-hw-virt", "on", "--vram", "128", "--graphicscontroller", "vmsvga"]
+  end
+
+  config.vm.provision "ansible" do |ansible|
+    ansible.playbook = "01-setup-host.yml"
+    ansible.compatibility_mode = "2.0"
+  end
+end
