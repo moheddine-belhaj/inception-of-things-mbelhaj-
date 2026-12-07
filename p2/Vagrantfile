@@ -1,0 +1,21 @@
+SERVER_IP = "192.168.56.110"
+
+Vagrant.configure("2") do |config|
+  config.vm.box = "rockylinux-10.3"
+  config.vm.box_url = "https://dl.rockylinux.org/pub/rocky/10/images/x86_64/Rocky-10-Vagrant-Vbox-10.3-20261112.0.x86_64.vagrant.virtualbox.box"
+  config.vm.synced_folder ".", "/vagrant", disabled: true
+
+  config.vm.provider "virtualbox" do |vb|
+    vb.cpus = 1
+    vb.memory = 2048
+  end
+
+  config.vm.define "aguediriS" do |server|
+    server.vm.hostname = "aguediriS"
+    server.vm.network "private_network", ip: SERVER_IP
+    server.vm.provider("virtualbox") { |vb| vb.name = "aguediriS" }
+    server.vm.provision "shell", path: "scripts/server.sh", args: [SERVER_IP]
+    server.vm.provision "file", source: "confs", destination: "/tmp/confs"
+    server.vm.provision "shell", path: "scripts/apps.sh"
+  end
+end
