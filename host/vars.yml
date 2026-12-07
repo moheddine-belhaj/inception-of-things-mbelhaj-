@@ -1,0 +1,3 @@
+pc_user: "{{ lookup('env', 'USER') }}"
+goinfre: "/home/{{ pc_user }}/goinfre/vagrant_storage"
+vm_dir: "{{ goinfre }}/VirtualBoxVMs"
